@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Support Tickets</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f5f5f5; color: #333; padding: 24px; }
+        h1 { font-size: 1.4rem; margin-bottom: 16px; }
+        .controls { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 20px; background: #fff; padding: 16px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+        .field { display: flex; flex-direction: column; gap: 4px; }
+        .field label { font-size: .75rem; font-weight: 600; text-transform: uppercase; color: #666; }
+        .field input, .field select { padding: 6px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: .875rem; }
+        .field input { width: 180px; }
+        button { padding: 6px 16px; background: #2563eb; color: #fff; border: none; border-radius: 4px; font-size: .875rem; cursor: pointer; align-self: end; }
+        button:hover { background: #1d4ed8; }
+        .meta { font-size: .8rem; color: #888; margin-bottom: 8px; }
+        table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 6px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+        th { background: #f9fafb; text-align: left; padding: 10px 12px; font-size: .75rem; font-weight: 600; text-transform: uppercase; color: #666; border-bottom: 2px solid #e5e7eb; }
+        td { padding: 10px 12px; font-size: .875rem; border-bottom: 1px solid #f0f0f0; }
+        tr:last-child td { border-bottom: none; }
+        .priority-CRITICAL { color: #dc2626; font-weight: 600; }
+        .priority-HIGH { color: #ea580c; font-weight: 600; }
+        .priority-MEDIUM { color: #ca8a04; }
+        .priority-LOW { color: #65a30d; }
+        .status { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: .75rem; }
+        .status-open { background: #dbeafe; color: #1e40af; }
+        .status-in_progress { background: #fef3c7; color: #92400e; }
+        .status-resolved { background: #d1fae5; color: #065f46; }
+        .error { color: #dc2626; padding: 12px; background: #fef2f2; border-radius: 6px; margin-bottom: 12px; }
+        .links { font-size: .8rem; color: #888; margin-bottom: 16px; }
+        .links a { color: #2563eb; }
+    </style>
+</head>
+<body>
+    <h1>Support Tickets</h1>
+    <div class="links">API: <a href="/api/tickets">/api/tickets</a> · Swagger: <a href="/swagger-ui.html">Swagger UI</a></div>
+
+    <div class="controls">
+        <div class="field">
+            <label for="query">Query</label>
+            <input id="query" type="text" placeholder="search text...">
+        </div>
+        <div class="field">
+            <label for="status">Status</label>
+            <select id="status">
+                <option value="">all</option>
+                <option value="open">open</option>
+                <option value="in_progress">in_progress</option>
+                <option value="resolved">resolved</option>
+            </select>
+        </div>
+        <div class="field">
+            <label for="sortBy">Sort by</label>
+            <select id="sortBy">
+                <option value="">none</option>
+                <option value="createdAt">createdAt</option>
+                <option value="title">title</option>
+                <option value="priority">priority</option>
+                <option value="assignee">assignee</option>
+            </select>
+        </div>
+        <div class="field">
+            <label for="direction">Direction</label>
+            <select id="direction">
+                <option value="asc">asc</option>
+                <option value="desc">desc</option>
+            </select>
+        </div>
+        <button onclick="search()">Search</button>
+    </div>
+
+    <div id="error"></div>
+    <div id="meta" class="meta"></div>
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Title</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Assignee</th>
+                <th>Created</th>
+            </tr>
+        </thead>
+        <tbody id="results"></tbody>
+    </table>
+
+    <script>
+        function search() {
+            var params = new URLSearchParams();
+            var q = document.getElementById("query").value.trim();
+            var s = document.getElementById("status").value;
+            var sb = document.getElementById("sortBy").value;
+            var d = document.getElementById("direction").value;
+            if (q) params.set("query", q);
+            if (s) params.set("status", s);
+            if (sb) params.set("sortBy", sb);
+            if (sb && d) params.set("direction", d);
+            var url = "/api/tickets" + (params.toString() ? "?" + params.toString() : "");
+            document.getElementById("error").textContent = "";
+            fetch(url).then(function(res) {
+                if (!res.ok) return res.text().then(function(t) { throw new Error("HTTP " + res.status + ": " + t); });
+                return res.json();
+            }).then(function(data) {
+                document.getElementById("meta").textContent = data.length + " ticket" + (data.length !== 1 ? "s" : "") + " — " + url;
+                var tbody = document.getElementById("results");
+                tbody.innerHTML = "";
+                data.forEach(function(t) {
+                    var tr = document.createElement("tr");
+                    tr.innerHTML =
+                        "<td>" + esc(t.id) + "</td>" +
+                        "<td>" + esc(t.title) + "</td>" +
+                        "<td class='priority-" + esc(t.priority) + "'>" + esc(t.priority) + "</td>" +
+                        "<td><span class='status status-" + esc(t.status) + "'>" + esc(t.status) + "</span></td>" +
+                        "<td>" + esc(t.assignee) + "</td>" +
+                        "<td>" + formatDate(t.createdAt) + "</td>";
+                    tbody.appendChild(tr);
+                });
+            }).catch(function(err) {
+                document.getElementById("error").textContent = err.message;
+                document.getElementById("meta").textContent = "";
+                document.getElementById("results").innerHTML = "";
+            });
+        }
+        function esc(s) {
+            var d = document.createElement("div");
+            d.textContent = s || "";
+            return d.innerHTML;
+        }
+        function formatDate(v) {
+            if (!v) return "";
+            if (typeof v === "string") return v.replace("T", " ").substring(0, 16);
+            if (Array.isArray(v) && v.length >= 5) return v[0] + "-" + String(v[1]).padStart(2, "0") + "-" + String(v[2]).padStart(2, "0") + " " + String(v[3]).padStart(2, "0") + ":" + String(v[4]).padStart(2, "0");
+            return String(v);
+        }
+        search();
+    </script>
+</body>
+</html>
