@@ -13,12 +13,12 @@
 # Gradle
 .gradle/
 build/
-!gradle/wrapper/gradle-wrapper.jar
 
 # Java
 *.class
 *.jar
 *.war
+!**/gradle/wrapper/gradle-wrapper.jar
 
 # Local config / secrets
 .env
